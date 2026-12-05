@@ -60,6 +60,12 @@ class ConservationError(HoldoutGuardError):
     error_code = "BUCKET_CONSERVATION_ERROR"
 
 
+class HandoverOrderConflictError(HoldoutGuardError):
+    """Raised when a handover order id is retried with a different request payload."""
+
+    error_code = "HANDOVER_ORDER_CONFLICT"
+
+
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS domain_versions (
     domain_id TEXT PRIMARY KEY,
@@ -110,6 +116,23 @@ CREATE TABLE IF NOT EXISTS audit_ledger (
     entry_hash TEXT NOT NULL,
     created_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS handover_orders (
+    handover_order_id TEXT PRIMARY KEY,
+    domain_id TEXT NOT NULL,
+    retiring_experiment_id TEXT NOT NULL,
+    takeover_experiment_id TEXT NOT NULL,
+    strategy TEXT NOT NULL,
+    status TEXT NOT NULL,
+    snapshot_version INTEGER NOT NULL,
+    request_hash TEXT NOT NULL,
+    decision_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_handover_retiring
+    ON handover_orders (domain_id, retiring_experiment_id, created_at);
 """
 
 

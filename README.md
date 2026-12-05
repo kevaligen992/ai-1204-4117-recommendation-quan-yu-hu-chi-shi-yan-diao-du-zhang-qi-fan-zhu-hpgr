@@ -23,6 +23,7 @@
 | M5 | `src/mutex_holdout_guard/traffic_snapshot_store/` | SQLite WAL 乐观并发快照仓与配置哈希路由缓存失效 |
 | M6 | `src/mutex_holdout_guard/breach_tripwire/` | O'Brien-Fleming 序贯跌穿判定、止损单落库与自动回收槽位 |
 | M7 | `src/mutex_holdout_guard/holdout_audit_report/` | 跨模块桶守恒对账、留白历史校验与 SHA-256 哈希链审计账本 |
+| M8 | `src/mutex_holdout_guard/traffic_handover/` | 退场实验→接管实验交接入口：在途曝光结算闸门、沿用退场桶 vs 备用池新开桶裁决、交接单幂等与晚到止损隔离 |
 
 ## 运行方式
 
@@ -42,6 +43,13 @@ PYTHONPATH=src python3 -m mutex_holdout_guard.cli demo
 
 # 异常与退化场景校验：重叠申请、过期快照写入、未来标签泄漏、大偏置方差、空组零转化、配置变更缓存失效
 PYTHONPATH=src python3 -m mutex_holdout_guard.cli degraded
+
+# 退场实验 -> 接管实验交接全链路：条件裁决（沿用退场桶/备用池新开桶）、
+# 在途未结清桶隔离、晚到止损中性化、同一交接单重试幂等、守恒审计
+PYTHONPATH=src python3 -m mutex_holdout_guard.cli handover-demo
+
+# 交接入口的 operational 调用（请求体为 HandoverRequest JSON，复用 HTTP 路由）
+PYTHONPATH=src python3 -m mutex_holdout_guard.cli handover --input handover_order.json
 ```
 
 ### 3. 启动标准库 HTTP JSON API
@@ -63,4 +71,7 @@ docker compose up --build
 - `POST /api/slots/allocate`：按权重与留白范围分配 10,000 桶互斥槽位并提交快照
 - `POST /api/guardrail/evaluate`：聚合护栏指标、执行序贯跌穿判定（支持 `auto_reclaim: true` 自动熔断）
 - `POST /api/slots/reclaim`：显式回收指定实验槽位并写入止损单与新版本快照
+- `POST /api/handover/execute`：提交交接单（`handover_order_id` 幂等），按交接条件裁决「沿用退场桶」或「备用池另找桶」，提交接管分流新快照并返回裁决依据；同单重试原样回放，同单号不同条款返回 `409 HANDOVER_ORDER_CONFLICT`
+- `POST /api/handover/late-stop-loss`：登记退场实验晚到止损记录；若交接已生效则仅落账为 `superseded_by_handover`，不回收桶、不覆盖接管分流（`/api/slots/reclaim` 与 `/api/guardrail/evaluate?auto_reclaim=true` 对已交接退场实验同样自动走该保护）
+- `GET /api/handover/orders?domain_id=home_feed_ranker`：列出已生效交接单
 - `GET /api/audit?domain_id=home_feed_ranker`：跨模块桶守恒、留白完整性与哈希链账本对账报告

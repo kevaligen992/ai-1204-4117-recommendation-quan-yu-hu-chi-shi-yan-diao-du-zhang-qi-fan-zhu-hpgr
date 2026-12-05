@@ -3,6 +3,7 @@
 from .holdout_db import (
     ConflictRejectedError,
     ConservationError,
+    HandoverOrderConflictError,
     HoldoutDatabase,
     HoldoutGuardError,
     LeakageViolationError,
@@ -16,6 +17,7 @@ from .holdout_db import (
 __all__ = [
     "ConflictRejectedError",
     "ConservationError",
+    "HandoverOrderConflictError",
     "HoldoutDatabase",
     "HoldoutGuardError",
     "LeakageViolationError",

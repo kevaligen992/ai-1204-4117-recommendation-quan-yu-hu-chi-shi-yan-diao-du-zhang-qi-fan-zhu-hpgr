@@ -152,6 +152,11 @@ def reconcile_holdout_and_tripwires(
     active_ids = {slot.experiment_id for slot in latest.plan.allocations}
     unreclaimed: list[str] = []
     for order in stop_loss_orders:
+        # Stop-loss records that arrived after an effective handover are archived
+        # as superseded_by_handover and must not be treated as unreclaimed slots
+        # of the new takeover allocation.
+        if order.status == "superseded_by_handover":
+            continue
         if order.severity == "breach" and order.experiment_id in active_ids:
             if order.experiment_id not in unreclaimed:
                 unreclaimed.append(order.experiment_id)

@@ -17,6 +17,7 @@ from mutex_holdout_guard.breach_tripwire import (
     TripwireEvaluation,
 )
 from mutex_holdout_guard.core import (
+    HandoverOrderConflictError,
     HoldoutDatabase,
     HoldoutGuardError,
     StaleSnapshotError,
@@ -35,6 +36,7 @@ from mutex_holdout_guard.guardrail_metric_agg import (
 from mutex_holdout_guard.holdout_audit_report import HoldoutAuditReportService
 from mutex_holdout_guard.longterm_holdout_pool import HoldoutPolicy
 from mutex_holdout_guard.mutex_conflict_checker import MutexConflictCheckerService
+from mutex_holdout_guard.traffic_handover import TrafficHandoverService
 from mutex_holdout_guard.traffic_snapshot_store import TrafficSnapshotStoreService
 
 API_ROUTES = (
@@ -43,6 +45,9 @@ API_ROUTES = (
     {"method": "POST", "path": "/api/slots/allocate", "summary": "Allocate 10,000-bucket mutex domain slots"},
     {"method": "POST", "path": "/api/guardrail/evaluate", "summary": "Aggregate guardrail metrics and evaluate sequential tripwire"},
     {"method": "POST", "path": "/api/slots/reclaim", "summary": "Execute stop-loss slot reclamation and commit new snapshot"},
+    {"method": "POST", "path": "/api/handover/execute", "summary": "Adjudicate and execute retiring->takeover traffic handover (idempotent order)"},
+    {"method": "POST", "path": "/api/handover/late-stop-loss", "summary": "Archive a late retiring-experiment stop-loss without overriding the handover"},
+    {"method": "GET", "path": "/api/handover/orders", "summary": "List persisted handover orders for a domain"},
     {"method": "GET", "path": "/api/audit", "summary": "Reconcile bucket conservation, holdout integrity, and WAL ledger"},
 )
 
@@ -68,6 +73,7 @@ def _build_services(db_path: str | Path, config_path: str | Path) -> dict[str, A
     store = TrafficSnapshotStoreService(db)
     tripwire = BreachTripwireService(db, allocator, store)
     auditor = HoldoutAuditReportService(db, store)
+    handover = TrafficHandoverService(db, store, allocator=allocator, checker=checker)
     return {
         "config": config,
         "config_hash": config_hash,
@@ -77,6 +83,7 @@ def _build_services(db_path: str | Path, config_path: str | Path) -> dict[str, A
         "store": store,
         "tripwire": tripwire,
         "auditor": auditor,
+        "handover": handover,
     }
 
 
@@ -196,6 +203,48 @@ def _handle_evaluate(body: dict[str, Any], ctx: dict[str, Any]) -> tuple[int, di
     ts = int(body.get("timestamp", time.time()))
 
     if auto_reclaim:
+        guarded = ctx["handover"].find_effective_handover(domain_id, experiment_id)
+        if guarded is not None:
+            # Late guardrail breach for a handed-over retiring experiment:
+            # evaluate for the record, but never reclaim the takeover slots.
+            guard_eval = ctx["tripwire"].evaluate(
+                domain_id=domain_id,
+                comparison=comparison,
+                threshold=threshold,
+                window_index=window_index,
+                total_windows=total_windows,
+                previous_breach_streak=prev_streak,
+            )
+            receipt = ctx["handover"].record_late_stop_loss(
+                domain_id=domain_id,
+                experiment_id=experiment_id,
+                metric_name=metric_name,
+                severity=guard_eval.severity,
+                relative_drop=guard_eval.effective_drop,
+                z_score=guard_eval.effective_z,
+                timestamp=ts,
+            )
+            latest = ctx["store"].get_latest_snapshot(domain_id)
+            if latest is not None and receipt is not None:
+                ctx["auditor"].record_event(
+                    latest,
+                    "late_stop_loss_superseded",
+                    payload={
+                        "handover_order_id": receipt.handover_order_id,
+                        "retiring_experiment_id": experiment_id,
+                        "takeover_experiment_id": receipt.takeover_experiment_id,
+                        "evaluation_should_trip": guard_eval.should_trip,
+                        "stop_loss_order_id": receipt.stop_loss_order.order_id if receipt.stop_loss_order else None,
+                    },
+                    timestamp=ts,
+                )
+            return 200, {
+                "comparison": comparison.to_dict(),
+                "evaluation": guard_eval.to_dict(),
+                "handover_protected": True,
+                "late_stop_loss": receipt.to_dict() if receipt else None,
+            }
+
         policy = HoldoutPolicy(
             domain_id=domain_id,
             holdout_range=BucketRange(int(domain_cfg["holdout_start"]), int(domain_cfg["holdout_end"])),
@@ -251,6 +300,40 @@ def _handle_reclaim(body: dict[str, Any], ctx: dict[str, Any]) -> tuple[int, dic
         return 400, {"error": "experiment_id is required"}
 
     ts = int(body.get("timestamp", time.time()))
+
+    # A stop-loss record for an experiment already retired through an effective
+    # handover must not reclaim the takeover allocation: archive it as superseded.
+    guarded = ctx["handover"].find_effective_handover(domain_id, experiment_id)
+    if guarded is not None:
+        receipt = ctx["handover"].record_late_stop_loss(
+            domain_id=domain_id,
+            experiment_id=experiment_id,
+            metric_name=metric_name,
+            severity=str(body.get("severity", "breach")),
+            relative_drop=float(body.get("relative_drop", 0.05)),
+            z_score=float(body.get("z_score", -3.0)),
+            order_id=body.get("order_id") or body.get("stop_loss_order_id"),
+            timestamp=ts,
+        )
+        latest = ctx["store"].get_latest_snapshot(domain_id)
+        if latest is not None and receipt is not None:
+            ctx["auditor"].record_event(
+                latest,
+                "late_stop_loss_superseded",
+                payload={
+                    "handover_order_id": receipt.handover_order_id,
+                    "retiring_experiment_id": experiment_id,
+                    "takeover_experiment_id": receipt.takeover_experiment_id,
+                    "stop_loss_order_id": receipt.stop_loss_order.order_id if receipt.stop_loss_order else None,
+                },
+                timestamp=ts,
+            )
+        return 200, {
+            "handover_protected": True,
+            "reclaimed_buckets": 0,
+            "late_stop_loss": receipt.to_dict() if receipt else None,
+        }
+
     synthetic_eval = TripwireEvaluation(
         domain_id=domain_id,
         experiment_id=experiment_id,
@@ -282,6 +365,95 @@ def _handle_reclaim(body: dict[str, Any], ctx: dict[str, Any]) -> tuple[int, dic
             timestamp=ts,
         )
     return 200, exec_report.to_dict()
+
+
+def _handle_handover_execute(body: dict[str, Any], ctx: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """POST /api/handover/execute — adjudicate and execute one handover order."""
+    domain_id = str(body.get("domain_id", "home_feed_ranker"))
+    if domain_id not in ctx["config"]["domains"]:
+        return 404, {"error": f"Unknown domain_id: {domain_id}"}
+    decision = ctx["handover"].execute_handover(body)
+    if decision.status == "committed" and decision.commit is not None:
+        latest = ctx["store"].get_latest_snapshot(decision.domain_id)
+        if latest is not None:
+            ctx["auditor"].record_event(
+                latest,
+                "handover_traffic_takeover",
+                payload={
+                    "handover_order_id": decision.handover_order_id,
+                    "strategy": decision.strategy,
+                    "retiring_experiment_id": decision.retiring_experiment_id,
+                    "takeover_experiment_id": decision.takeover_experiment_id,
+                    "transferred_buckets": decision.transferred_buckets,
+                    "quarantined_buckets": decision.quarantined_buckets,
+                    "new_version": decision.snapshot_version,
+                },
+                timestamp=body.get("timestamp") if isinstance(body.get("timestamp"), int) else None,
+            )
+    # Rejected/deferred rulings are business verdicts delivered with 200 so the
+    # caller receives the full adjudication basis and may adjust conditions.
+    return 200, decision.to_dict()
+
+
+def _handle_handover_late_stop_loss(body: dict[str, Any], ctx: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """POST /api/handover/late-stop-loss — neutralize a late retiring stop-loss."""
+    domain_id = str(body.get("domain_id", "home_feed_ranker"))
+    if domain_id not in ctx["config"]["domains"]:
+        return 404, {"error": f"Unknown domain_id: {domain_id}"}
+    experiment_id = str(body.get("experiment_id") or body.get("retiring_experiment_id") or "")
+    if not experiment_id:
+        return 400, {"error": "experiment_id (retiring experiment) is required"}
+    receipt = ctx["handover"].record_late_stop_loss(
+        domain_id=domain_id,
+        experiment_id=experiment_id,
+        metric_name=str(body.get("metric_name", "manual_stop_loss")),
+        severity=str(body.get("severity", "breach")),
+        relative_drop=float(body.get("relative_drop", 0.05)),
+        z_score=float(body.get("z_score", -3.0)),
+        order_id=body.get("order_id") or body.get("stop_loss_order_id"),
+        timestamp=int(body["timestamp"]) if body.get("timestamp") is not None else None,
+    )
+    if receipt is None:
+        return 409, {
+            "error_code": "NO_EFFECTIVE_HANDOVER",
+            "error": f"No effective handover found for retiring experiment {experiment_id}; "
+            "use /api/slots/reclaim for the normal stop-loss path",
+        }
+    latest = ctx["store"].get_latest_snapshot(domain_id)
+    if latest is not None:
+        ctx["auditor"].record_event(
+            latest,
+            "late_stop_loss_superseded",
+            payload={
+                "handover_order_id": receipt.handover_order_id,
+                "retiring_experiment_id": experiment_id,
+                "takeover_experiment_id": receipt.takeover_experiment_id,
+                "stop_loss_order_id": receipt.stop_loss_order.order_id if receipt.stop_loss_order else None,
+            },
+            timestamp=int(body["timestamp"]) if body.get("timestamp") is not None else None,
+        )
+    return 200, receipt.to_dict()
+
+
+def _handle_handover_orders(query: dict[str, list[str]], ctx: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    domain_id = query.get("domain_id", ["home_feed_ranker"])[0]
+    orders = ctx["handover"].list_orders(domain_id)
+    return 200, {
+        "domain_id": domain_id,
+        "count": len(orders),
+        "orders": [
+            {
+                "handover_order_id": o.handover_order_id,
+                "retiring_experiment_id": o.retiring_experiment_id,
+                "takeover_experiment_id": o.takeover_experiment_id,
+                "strategy": o.strategy,
+                "status": o.status,
+                "snapshot_version": o.snapshot_version,
+                "created_at": o.created_at,
+            }
+            for o in orders
+        ],
+    }
 
 
 def handle_holdout_api(
@@ -317,12 +489,29 @@ def handle_holdout_api(
             return _handle_evaluate(body or {}, ctx)
         if method == "POST" and route == "/api/slots/reclaim":
             return _handle_reclaim(body or {}, ctx)
+        if method == "POST" and route in {
+            "/api/handover/execute",
+            "/api/handover",
+            "/api/traffic-handover/execute",
+            "/api/traffic_handover/execute",
+        }:
+            return _handle_handover_execute(body or {}, ctx)
+        if method == "POST" and route in {
+            "/api/handover/late-stop-loss",
+            "/api/handover/late_stop_loss",
+            "/api/handover/late_stop",
+        }:
+            return _handle_handover_late_stop_loss(body or {}, ctx)
+        if method == "GET" and route in {"/api/handover/orders", "/api/handover-orders"}:
+            return _handle_handover_orders(query, ctx)
         if method == "GET" and route == "/api/audit":
             domain_id = query.get("domain_id", ["home_feed_ranker"])[0]
             report = ctx["auditor"].generate_audit_report(domain_id)
             return 200, report.to_dict()
 
         return 404, {"error": f"Route not found: {method} {route}"}
+    except HandoverOrderConflictError as exc:
+        return 409, exc.to_payload()
     except StaleSnapshotError as exc:
         return 409, exc.to_payload()
     except HoldoutGuardError as exc:

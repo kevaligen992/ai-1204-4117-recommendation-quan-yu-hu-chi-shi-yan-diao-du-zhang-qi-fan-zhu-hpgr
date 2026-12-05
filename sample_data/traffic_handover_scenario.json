@@ -1,0 +1,63 @@
+{
+  "scenario": "traffic_handover_retiring_to_takeover",
+  "description": "home_feed_ranker: exp_recall_v3 退场，exp_recall_v4_clean 接管；部分桶在途曝光未结清；要求干净人群且备用池需保护其它待上实验容量，系统裁决走备用池新开桶；随后晚到止损与同单重试均不得覆盖生效分流。",
+  "domain_id": "home_feed_ranker",
+  "decision_ts": 1733291000,
+  "seed": {
+    "fill_ratio": 0.6,
+    "slot_requests": [
+      {"experiment_id": "exp_recall_v3", "owner": "rec_retrieval", "weight": 0.30, "priority": 85, "frozen": false},
+      {"experiment_id": "exp_rerank_din_v2", "owner": "rec_ranking", "weight": 0.45, "priority": 80, "frozen": false},
+      {"experiment_id": "exp_diversity_mmr", "owner": "rec_merchandising", "weight": 0.25, "priority": 70, "frozen": false}
+    ]
+  },
+  "handover": {
+    "handover_order_id": "HO-20261205-home-recall-v3-to-v4clean-0001",
+    "domain_id": "home_feed_ranker",
+    "retiring_experiment_id": "exp_recall_v3",
+    "takeover_experiment_id": "exp_recall_v4_clean",
+    "takeover_owner": "rec_retrieval",
+    "timestamp": 1733291100,
+    "strategy": "auto",
+    "cohort_clean_required": true,
+    "allow_carryover": true,
+    "carryover_cleared": false,
+    "protect_pending_capacity": true,
+    "unsettled_ranges": [
+      {"start": 2050, "end": 2210, "note": "最近曝光窗口仍有在途曝光未结清的尾部 160 桶（退场槽位 [500,2210) 内）"}
+    ],
+    "pending_demands": [
+      {"experiment_id": "exp_uv_router_next", "required_buckets": 900, "owner": "rec_retrieval", "priority": 88},
+      {"experiment_id": "exp_ads_blend_v1", "required_buckets": 600, "owner": "ads_mixing", "priority": 65}
+    ]
+  },
+  "late_stop_loss": {
+    "experiment_id": "exp_recall_v3",
+    "metric_name": "gmv_per_impression",
+    "severity": "breach",
+    "relative_drop": 0.0521,
+    "z_score": -3.12,
+    "timestamp": 1733291600,
+    "note": "退场实验晚到的 O'Brien-Fleming 止损记录（监测窗口延迟落库），不得覆盖已生效接管分流"
+  },
+  "retry": {
+    "same_order_id": "HO-20261205-home-recall-v3-to-v4clean-0001",
+    "timestamp": 1733291900,
+    "note": "同一交接单重试，必须幂等返回原生效分流"
+  },
+  "expected_final_allocation": {
+    "holdout": {"start": 0, "end": 500, "buckets": 500},
+    "allocations": [
+      {"experiment_id": "exp_recall_v3", "status": "draining", "start": 2050, "end": 2210, "buckets": 160},
+      {"experiment_id": "exp_rerank_din_v2", "status": "active", "start": 2210, "end": 4775, "buckets": 2565},
+      {"experiment_id": "exp_diversity_mmr", "status": "active", "start": 4775, "end": 6200, "buckets": 1425},
+      {"experiment_id": "exp_recall_v4_clean", "status": "active", "start": 6200, "end": 7910, "buckets": 1710}
+    ],
+    "reserve_ranges": [
+      {"start": 500, "end": 2050, "buckets": 1550},
+      {"start": 7910, "end": 10000, "buckets": 2090}
+    ],
+    "strategy": "reserve_pool_new_buckets",
+    "snapshot_version": 2
+  }
+}

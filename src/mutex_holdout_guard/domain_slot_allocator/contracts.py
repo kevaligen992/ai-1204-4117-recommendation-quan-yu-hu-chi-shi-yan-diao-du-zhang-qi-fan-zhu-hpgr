@@ -121,6 +121,16 @@ class DomainAllocationPlan:
             "reserve_ranges": [rng.to_dict() for rng in self.reserve_ranges],
         }
 
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> DomainAllocationPlan:
+        return cls(
+            domain_id=str(raw["domain_id"]),
+            total_buckets=int(raw.get("total_buckets", 0)),
+            holdout_range=BucketRange.from_dict(raw["holdout_range"]),
+            allocations=tuple(SlotAllocation.from_dict(item) for item in raw.get("allocations", ())),
+            reserve_ranges=tuple(BucketRange.from_dict(item) for item in raw.get("reserve_ranges", ())),
+        )
+
 
 @dataclass(frozen=True)
 class ReclaimResult:

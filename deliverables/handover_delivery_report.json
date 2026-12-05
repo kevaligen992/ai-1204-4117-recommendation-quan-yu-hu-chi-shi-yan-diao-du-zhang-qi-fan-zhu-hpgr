@@ -1,0 +1,1071 @@
+{
+  "mode": "handover",
+  "journal_mode": "wal",
+  "domain_id": "home_feed_ranker",
+  "scenario_file": "/workspace/sample_data/traffic_handover_scenario.json",
+  "handover_order_id": "HO-20261205-home-recall-v3-to-v4clean-0001",
+  "seed_allocation": {
+    "domain_id": "home_feed_ranker",
+    "previous_version": 0,
+    "new_version": 1,
+    "config_hash": "544db8add74620cba166a9cc",
+    "cache_invalidated": false,
+    "snapshot": {
+      "domain_id": "home_feed_ranker",
+      "version": 1,
+      "config_hash": "544db8add74620cba166a9cc",
+      "reason": "handover_scenario_seed",
+      "created_at": 1733291000,
+      "plan": {
+        "domain_id": "home_feed_ranker",
+        "total_buckets": 10000,
+        "holdout_range": {
+          "start": 0,
+          "end": 500,
+          "width": 500
+        },
+        "active_buckets": 5700,
+        "reserve_buckets": 3800,
+        "conserved": true,
+        "allocations": [
+          {
+            "experiment_id": "exp_recall_v3",
+            "owner": "rec_retrieval",
+            "start": 500,
+            "end": 2210,
+            "buckets": 1710,
+            "priority": 85,
+            "frozen": false,
+            "status": "active"
+          },
+          {
+            "experiment_id": "exp_rerank_din_v2",
+            "owner": "rec_ranking",
+            "start": 2210,
+            "end": 4775,
+            "buckets": 2565,
+            "priority": 80,
+            "frozen": false,
+            "status": "active"
+          },
+          {
+            "experiment_id": "exp_diversity_mmr",
+            "owner": "rec_merchandising",
+            "start": 4775,
+            "end": 6200,
+            "buckets": 1425,
+            "priority": 70,
+            "frozen": false,
+            "status": "active"
+          }
+        ],
+        "reserve_ranges": [
+          {
+            "start": 6200,
+            "end": 10000,
+            "width": 3800
+          }
+        ]
+      }
+    }
+  },
+  "handover_decision": {
+    "handover_order_id": "HO-20261205-home-recall-v3-to-v4clean-0001",
+    "domain_id": "home_feed_ranker",
+    "status": "committed",
+    "strategy": "reserve_pool_new_buckets",
+    "requested_strategy": "auto",
+    "replayed": false,
+    "replay_info": {},
+    "reasons": [
+      {
+        "code": "HOLDOUT_EXCLUDED_FROM_HANDOVER",
+        "message": "长期反转对照留白区间 [0, 500) 共 500 桶为不可变留白，不参与任何交接重排，新分流中原样保留。",
+        "details": {
+          "holdout_range": {
+            "start": 0,
+            "end": 500,
+            "width": 500
+          },
+          "holdout_buckets": 500
+        }
+      },
+      {
+        "code": "RETIRING_SLOT_LOCATED",
+        "message": "定位退场实验 exp_recall_v3 的现行槽位 [500, 2210)，共 1710 桶（owner=rec_retrieval, priority=85）。",
+        "details": {
+          "retiring_range": {
+            "start": 500,
+            "end": 2210,
+            "width": 1710
+          },
+          "owner": "rec_retrieval",
+          "priority": 85
+        }
+      },
+      {
+        "code": "IN_FLIGHT_SETTLEMENT_GATE",
+        "message": "退场实验尚有 160 个桶存在未结清在途曝光（区间 [{'start': 2050, 'end': 2210, 'width': 160}]）。按硬约束这些桶不得进入接管实验，本次保留在退场实验的 draining 隔离切片中继续结清，其余 1550 个已结清桶方可交接。",
+        "details": {
+          "unsettled_ranges": [
+            {
+              "start": 2050,
+              "end": 2210,
+              "width": 160
+            }
+          ],
+          "quarantined_buckets": 160,
+          "settled_buckets": 1550
+        }
+      },
+      {
+        "code": "CARRYOVER_CONTAMINATION_BLOCKS_REUSE",
+        "message": "交接条件要求接管人群保持干净（cohort_clean_required=true 且旧策略结转冷却未完成）。直接沿用退场桶会让仍看过旧策略的用户进入接管实验结论，存在人群污染，因此沿用退场桶路径在政策上被否决，应改从备用池分配干净桶。",
+        "details": {
+          "cohort_clean_required": true,
+          "allow_carryover": true,
+          "carryover_cleared": false,
+          "reuse_blocked_by_contamination": true
+        }
+      },
+      {
+        "code": "RESERVE_CAPACITY_LEDGER",
+        "message": "备用池现有 3800 桶；其它待上实验容量需求合计 1500 桶（[{'experiment_id': 'exp_uv_router_next', 'required_buckets': 900}, {'experiment_id': 'exp_ads_blend_v1', 'required_buckets': 600}]），保护后可用于本次交接 2300 桶；接管目标 1710 桶，备用池路径容量充足。",
+        "details": {
+          "reserve_buckets_before": 3800,
+          "protect_pending_capacity": true,
+          "protected_pending_buckets": 1500,
+          "pending_demands": [
+            {
+              "experiment_id": "exp_uv_router_next",
+              "required_buckets": 900
+            },
+            {
+              "experiment_id": "exp_ads_blend_v1",
+              "required_buckets": 600
+            }
+          ],
+          "available_for_handover": 2300,
+          "target_buckets": 1710,
+          "carved_ranges": [
+            {
+              "start": 6200,
+              "end": 7910,
+              "width": 1710
+            }
+          ],
+          "capacity_sufficient": true
+        }
+      },
+      {
+        "code": "STRATEGY_SELECTED_RESERVE",
+        "message": "裁决采用「备用池另找桶」路径：从干净备用池为接管实验 exp_recall_v4_clean 切出 1710 个桶 [{'start': 6200, 'end': 7910, 'width': 1710}]，接管人群未接触过旧策略；退场已结清的 1550 桶归还备用池，未结清 160 桶保留 draining 隔离；待上实验的 1500 桶容量 reservation 已在裁决前扣除保护。",
+        "details": {
+          "transferred_buckets": 1710,
+          "takeover_ranges": [
+            {
+              "start": 6200,
+              "end": 7910,
+              "width": 1710
+            }
+          ],
+          "reserve_after": 3640
+        }
+      },
+      {
+        "code": "PATH_NOT_SELECTED_REUSE",
+        "message": "沿用退场桶路径未选中：交接条件要求干净人群且旧策略结转未冷却，原位继承会把看过旧策略的人群带入新结论（污染闸门拦截）。",
+        "details": {
+          "reuse_blockers": [
+            "CLEAN_COHORT_REQUIRED_NOT_CLEARED"
+          ]
+        }
+      }
+    ],
+    "retiring_experiment_id": "exp_recall_v3",
+    "takeover_experiment_id": "exp_recall_v4_clean",
+    "retiring_range": {
+      "start": 500,
+      "end": 2210,
+      "width": 1710
+    },
+    "unsettled_ranges": [
+      {
+        "start": 2050,
+        "end": 2210,
+        "width": 160
+      }
+    ],
+    "settled_ranges": [
+      {
+        "start": 500,
+        "end": 2050,
+        "width": 1550
+      }
+    ],
+    "takeover_ranges": [
+      {
+        "start": 6200,
+        "end": 7910,
+        "width": 1710
+      }
+    ],
+    "quarantined_buckets": 160,
+    "transferred_buckets": 1710,
+    "contamination": {
+      "cohort_clean_required": true,
+      "allow_carryover": true,
+      "carryover_cleared": false,
+      "reuse_blocked_by_contamination": true
+    },
+    "capacity": {
+      "reserve_buckets_before": 3800,
+      "reserve_segments_before": [
+        {
+          "start": 6200,
+          "end": 10000,
+          "width": 3800
+        }
+      ],
+      "protect_pending_capacity": true,
+      "protected_pending_buckets": 1500,
+      "pending_demands": [
+        {
+          "experiment_id": "exp_uv_router_next",
+          "required_buckets": 900
+        },
+        {
+          "experiment_id": "exp_ads_blend_v1",
+          "required_buckets": 600
+        }
+      ],
+      "available_for_handover": 2300,
+      "target_buckets": 1710,
+      "carved_ranges": [
+        {
+          "start": 6200,
+          "end": 7910,
+          "width": 1710
+        }
+      ],
+      "capacity_sufficient": true,
+      "reserve_buckets_after": 3640
+    },
+    "candidates": [
+      {
+        "strategy": "reuse_retiring_buckets",
+        "feasible": false,
+        "physically_feasible": true,
+        "policy_allowed": false,
+        "selected": false,
+        "blockers": [
+          "CLEAN_COHORT_REQUIRED_NOT_CLEARED"
+        ],
+        "metrics": {
+          "retiring_buckets": 1710,
+          "settled_transferable_buckets": 1550,
+          "quarantined_unsettled_buckets": 160,
+          "settled_ranges": [
+            {
+              "start": 500,
+              "end": 2050,
+              "width": 1550
+            }
+          ]
+        }
+      },
+      {
+        "strategy": "reserve_pool_new_buckets",
+        "feasible": true,
+        "physically_feasible": true,
+        "policy_allowed": true,
+        "selected": true,
+        "blockers": [],
+        "metrics": {
+          "reserve_buckets_before": 3800,
+          "protected_pending_buckets": 1500,
+          "available_for_handover": 2300,
+          "target_buckets": 1710,
+          "carved_ranges": [
+            {
+              "start": 6200,
+              "end": 7910,
+              "width": 1710
+            }
+          ]
+        }
+      }
+    ],
+    "plan_before": {
+      "domain_id": "home_feed_ranker",
+      "total_buckets": 10000,
+      "holdout_range": {
+        "start": 0,
+        "end": 500,
+        "width": 500
+      },
+      "active_buckets": 5700,
+      "reserve_buckets": 3800,
+      "conserved": true,
+      "allocations": [
+        {
+          "experiment_id": "exp_recall_v3",
+          "owner": "rec_retrieval",
+          "start": 500,
+          "end": 2210,
+          "buckets": 1710,
+          "priority": 85,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_rerank_din_v2",
+          "owner": "rec_ranking",
+          "start": 2210,
+          "end": 4775,
+          "buckets": 2565,
+          "priority": 80,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_diversity_mmr",
+          "owner": "rec_merchandising",
+          "start": 4775,
+          "end": 6200,
+          "buckets": 1425,
+          "priority": 70,
+          "frozen": false,
+          "status": "active"
+        }
+      ],
+      "reserve_ranges": [
+        {
+          "start": 6200,
+          "end": 10000,
+          "width": 3800
+        }
+      ]
+    },
+    "final_allocation": {
+      "domain_id": "home_feed_ranker",
+      "total_buckets": 10000,
+      "holdout_range": {
+        "start": 0,
+        "end": 500,
+        "width": 500
+      },
+      "active_buckets": 5860,
+      "reserve_buckets": 3640,
+      "conserved": true,
+      "allocations": [
+        {
+          "experiment_id": "exp_recall_v3",
+          "owner": "rec_retrieval",
+          "start": 2050,
+          "end": 2210,
+          "buckets": 160,
+          "priority": 85,
+          "frozen": false,
+          "status": "draining"
+        },
+        {
+          "experiment_id": "exp_rerank_din_v2",
+          "owner": "rec_ranking",
+          "start": 2210,
+          "end": 4775,
+          "buckets": 2565,
+          "priority": 80,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_diversity_mmr",
+          "owner": "rec_merchandising",
+          "start": 4775,
+          "end": 6200,
+          "buckets": 1425,
+          "priority": 70,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_recall_v4_clean",
+          "owner": "rec_retrieval",
+          "start": 6200,
+          "end": 7910,
+          "buckets": 1710,
+          "priority": 85,
+          "frozen": false,
+          "status": "active"
+        }
+      ],
+      "reserve_ranges": [
+        {
+          "start": 500,
+          "end": 2050,
+          "width": 1550
+        },
+        {
+          "start": 7910,
+          "end": 10000,
+          "width": 2090
+        }
+      ]
+    },
+    "commit": {
+      "domain_id": "home_feed_ranker",
+      "previous_version": 1,
+      "new_version": 2,
+      "config_hash": "544db8add74620cba166a9cc",
+      "cache_invalidated": false,
+      "snapshot": {
+        "domain_id": "home_feed_ranker",
+        "version": 2,
+        "config_hash": "544db8add74620cba166a9cc",
+        "reason": "traffic_handover:reserve_pool_new_buckets:exp_recall_v3->exp_recall_v4_clean",
+        "created_at": 1733291100,
+        "plan": {
+          "domain_id": "home_feed_ranker",
+          "total_buckets": 10000,
+          "holdout_range": {
+            "start": 0,
+            "end": 500,
+            "width": 500
+          },
+          "active_buckets": 5860,
+          "reserve_buckets": 3640,
+          "conserved": true,
+          "allocations": [
+            {
+              "experiment_id": "exp_recall_v3",
+              "owner": "rec_retrieval",
+              "start": 2050,
+              "end": 2210,
+              "buckets": 160,
+              "priority": 85,
+              "frozen": false,
+              "status": "draining"
+            },
+            {
+              "experiment_id": "exp_rerank_din_v2",
+              "owner": "rec_ranking",
+              "start": 2210,
+              "end": 4775,
+              "buckets": 2565,
+              "priority": 80,
+              "frozen": false,
+              "status": "active"
+            },
+            {
+              "experiment_id": "exp_diversity_mmr",
+              "owner": "rec_merchandising",
+              "start": 4775,
+              "end": 6200,
+              "buckets": 1425,
+              "priority": 70,
+              "frozen": false,
+              "status": "active"
+            },
+            {
+              "experiment_id": "exp_recall_v4_clean",
+              "owner": "rec_retrieval",
+              "start": 6200,
+              "end": 7910,
+              "buckets": 1710,
+              "priority": 85,
+              "frozen": false,
+              "status": "active"
+            }
+          ],
+          "reserve_ranges": [
+            {
+              "start": 500,
+              "end": 2050,
+              "width": 1550
+            },
+            {
+              "start": 7910,
+              "end": 10000,
+              "width": 2090
+            }
+          ]
+        }
+      }
+    },
+    "snapshot_version": 2,
+    "warnings": []
+  },
+  "late_stop_loss_receipt": {
+    "domain_id": "home_feed_ranker",
+    "experiment_id": "exp_recall_v3",
+    "accepted": true,
+    "superseded_by_handover": true,
+    "applied_reclaim": false,
+    "handover_order_id": "HO-20261205-home-recall-v3-to-v4clean-0001",
+    "takeover_experiment_id": "exp_recall_v4_clean",
+    "effective_snapshot_version": 2,
+    "stop_loss_order": {
+      "order_id": "slo_late_666ba7cbc3",
+      "domain_id": "home_feed_ranker",
+      "experiment_id": "exp_recall_v3",
+      "metric_name": "gmv_per_impression",
+      "severity": "breach",
+      "relative_drop": 0.0521,
+      "z_score": -3.12,
+      "reclaimed_buckets": 0,
+      "snapshot_version": 2,
+      "status": "superseded_by_handover",
+      "created_at": 1733291600
+    },
+    "reasons": [
+      "晚到止损记录 slo_late_666ba7cbc3 针对退场实验 exp_recall_v3（指标 gmv_per_impression），但其交接单 HO-20261205-home-recall-v3-to-v4clean-0001 已在快照 v2 生效，接管实验为 exp_recall_v4_clean（裁决路径 reserve_pool_new_buckets）。",
+      "依据交接不可覆盖规则：该晚到止损仅落账留痕（status=superseded_by_handover），不回收任何桶、不提交新快照，已生效的接管分流保持不变。"
+    ]
+  },
+  "retry_replay": {
+    "handover_order_id": "HO-20261205-home-recall-v3-to-v4clean-0001",
+    "domain_id": "home_feed_ranker",
+    "status": "idempotent_replay",
+    "strategy": "reserve_pool_new_buckets",
+    "requested_strategy": "auto",
+    "replayed": true,
+    "replay_info": {
+      "original_status": "committed",
+      "original_snapshot_version": 2,
+      "original_created_at": 1733291100,
+      "snapshot_version_returned": 2,
+      "strategy": "reserve_pool_new_buckets"
+    },
+    "reasons": [
+      {
+        "code": "HOLDOUT_EXCLUDED_FROM_HANDOVER",
+        "message": "长期反转对照留白区间 [0, 500) 共 500 桶为不可变留白，不参与任何交接重排，新分流中原样保留。",
+        "details": {
+          "holdout_buckets": 500,
+          "holdout_range": {
+            "end": 500,
+            "start": 0,
+            "width": 500
+          }
+        }
+      },
+      {
+        "code": "RETIRING_SLOT_LOCATED",
+        "message": "定位退场实验 exp_recall_v3 的现行槽位 [500, 2210)，共 1710 桶（owner=rec_retrieval, priority=85）。",
+        "details": {
+          "owner": "rec_retrieval",
+          "priority": 85,
+          "retiring_range": {
+            "end": 2210,
+            "start": 500,
+            "width": 1710
+          }
+        }
+      },
+      {
+        "code": "IN_FLIGHT_SETTLEMENT_GATE",
+        "message": "退场实验尚有 160 个桶存在未结清在途曝光（区间 [{'start': 2050, 'end': 2210, 'width': 160}]）。按硬约束这些桶不得进入接管实验，本次保留在退场实验的 draining 隔离切片中继续结清，其余 1550 个已结清桶方可交接。",
+        "details": {
+          "quarantined_buckets": 160,
+          "settled_buckets": 1550,
+          "unsettled_ranges": [
+            {
+              "end": 2210,
+              "start": 2050,
+              "width": 160
+            }
+          ]
+        }
+      },
+      {
+        "code": "CARRYOVER_CONTAMINATION_BLOCKS_REUSE",
+        "message": "交接条件要求接管人群保持干净（cohort_clean_required=true 且旧策略结转冷却未完成）。直接沿用退场桶会让仍看过旧策略的用户进入接管实验结论，存在人群污染，因此沿用退场桶路径在政策上被否决，应改从备用池分配干净桶。",
+        "details": {
+          "allow_carryover": true,
+          "carryover_cleared": false,
+          "cohort_clean_required": true,
+          "reuse_blocked_by_contamination": true
+        }
+      },
+      {
+        "code": "RESERVE_CAPACITY_LEDGER",
+        "message": "备用池现有 3800 桶；其它待上实验容量需求合计 1500 桶（[{'experiment_id': 'exp_uv_router_next', 'required_buckets': 900}, {'experiment_id': 'exp_ads_blend_v1', 'required_buckets': 600}]），保护后可用于本次交接 2300 桶；接管目标 1710 桶，备用池路径容量充足。",
+        "details": {
+          "available_for_handover": 2300,
+          "capacity_sufficient": true,
+          "carved_ranges": [
+            {
+              "end": 7910,
+              "start": 6200,
+              "width": 1710
+            }
+          ],
+          "pending_demands": [
+            {
+              "experiment_id": "exp_uv_router_next",
+              "required_buckets": 900
+            },
+            {
+              "experiment_id": "exp_ads_blend_v1",
+              "required_buckets": 600
+            }
+          ],
+          "protect_pending_capacity": true,
+          "protected_pending_buckets": 1500,
+          "reserve_buckets_before": 3800,
+          "target_buckets": 1710
+        }
+      },
+      {
+        "code": "STRATEGY_SELECTED_RESERVE",
+        "message": "裁决采用「备用池另找桶」路径：从干净备用池为接管实验 exp_recall_v4_clean 切出 1710 个桶 [{'start': 6200, 'end': 7910, 'width': 1710}]，接管人群未接触过旧策略；退场已结清的 1550 桶归还备用池，未结清 160 桶保留 draining 隔离；待上实验的 1500 桶容量 reservation 已在裁决前扣除保护。",
+        "details": {
+          "reserve_after": 3640,
+          "takeover_ranges": [
+            {
+              "end": 7910,
+              "start": 6200,
+              "width": 1710
+            }
+          ],
+          "transferred_buckets": 1710
+        }
+      },
+      {
+        "code": "PATH_NOT_SELECTED_REUSE",
+        "message": "沿用退场桶路径未选中：交接条件要求干净人群且旧策略结转未冷却，原位继承会把看过旧策略的人群带入新结论（污染闸门拦截）。",
+        "details": {
+          "reuse_blockers": [
+            "CLEAN_COHORT_REQUIRED_NOT_CLEARED"
+          ]
+        }
+      }
+    ],
+    "retiring_experiment_id": "exp_recall_v3",
+    "takeover_experiment_id": "exp_recall_v4_clean",
+    "retiring_range": {
+      "start": 500,
+      "end": 2210,
+      "width": 1710
+    },
+    "unsettled_ranges": [
+      {
+        "start": 2050,
+        "end": 2210,
+        "width": 160
+      }
+    ],
+    "settled_ranges": [
+      {
+        "start": 500,
+        "end": 2050,
+        "width": 1550
+      }
+    ],
+    "takeover_ranges": [
+      {
+        "start": 6200,
+        "end": 7910,
+        "width": 1710
+      }
+    ],
+    "quarantined_buckets": 160,
+    "transferred_buckets": 1710,
+    "contamination": {
+      "allow_carryover": true,
+      "carryover_cleared": false,
+      "cohort_clean_required": true,
+      "reuse_blocked_by_contamination": true
+    },
+    "capacity": {
+      "available_for_handover": 2300,
+      "capacity_sufficient": true,
+      "carved_ranges": [
+        {
+          "end": 7910,
+          "start": 6200,
+          "width": 1710
+        }
+      ],
+      "pending_demands": [
+        {
+          "experiment_id": "exp_uv_router_next",
+          "required_buckets": 900
+        },
+        {
+          "experiment_id": "exp_ads_blend_v1",
+          "required_buckets": 600
+        }
+      ],
+      "protect_pending_capacity": true,
+      "protected_pending_buckets": 1500,
+      "reserve_buckets_after": 3640,
+      "reserve_buckets_before": 3800,
+      "reserve_segments_before": [
+        {
+          "end": 10000,
+          "start": 6200,
+          "width": 3800
+        }
+      ],
+      "target_buckets": 1710
+    },
+    "candidates": [
+      {
+        "strategy": "reuse_retiring_buckets",
+        "feasible": false,
+        "physically_feasible": true,
+        "policy_allowed": false,
+        "selected": false,
+        "blockers": [
+          "CLEAN_COHORT_REQUIRED_NOT_CLEARED"
+        ],
+        "metrics": {
+          "quarantined_unsettled_buckets": 160,
+          "retiring_buckets": 1710,
+          "settled_ranges": [
+            {
+              "end": 2050,
+              "start": 500,
+              "width": 1550
+            }
+          ],
+          "settled_transferable_buckets": 1550
+        }
+      },
+      {
+        "strategy": "reserve_pool_new_buckets",
+        "feasible": true,
+        "physically_feasible": true,
+        "policy_allowed": true,
+        "selected": true,
+        "blockers": [],
+        "metrics": {
+          "available_for_handover": 2300,
+          "carved_ranges": [
+            {
+              "end": 7910,
+              "start": 6200,
+              "width": 1710
+            }
+          ],
+          "protected_pending_buckets": 1500,
+          "reserve_buckets_before": 3800,
+          "target_buckets": 1710
+        }
+      }
+    ],
+    "plan_before": {
+      "domain_id": "home_feed_ranker",
+      "total_buckets": 10000,
+      "holdout_range": {
+        "start": 0,
+        "end": 500,
+        "width": 500
+      },
+      "active_buckets": 5700,
+      "reserve_buckets": 3800,
+      "conserved": true,
+      "allocations": [
+        {
+          "experiment_id": "exp_recall_v3",
+          "owner": "rec_retrieval",
+          "start": 500,
+          "end": 2210,
+          "buckets": 1710,
+          "priority": 85,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_rerank_din_v2",
+          "owner": "rec_ranking",
+          "start": 2210,
+          "end": 4775,
+          "buckets": 2565,
+          "priority": 80,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_diversity_mmr",
+          "owner": "rec_merchandising",
+          "start": 4775,
+          "end": 6200,
+          "buckets": 1425,
+          "priority": 70,
+          "frozen": false,
+          "status": "active"
+        }
+      ],
+      "reserve_ranges": [
+        {
+          "start": 6200,
+          "end": 10000,
+          "width": 3800
+        }
+      ]
+    },
+    "final_allocation": {
+      "domain_id": "home_feed_ranker",
+      "total_buckets": 10000,
+      "holdout_range": {
+        "start": 0,
+        "end": 500,
+        "width": 500
+      },
+      "active_buckets": 5860,
+      "reserve_buckets": 3640,
+      "conserved": true,
+      "allocations": [
+        {
+          "experiment_id": "exp_recall_v3",
+          "owner": "rec_retrieval",
+          "start": 2050,
+          "end": 2210,
+          "buckets": 160,
+          "priority": 85,
+          "frozen": false,
+          "status": "draining"
+        },
+        {
+          "experiment_id": "exp_rerank_din_v2",
+          "owner": "rec_ranking",
+          "start": 2210,
+          "end": 4775,
+          "buckets": 2565,
+          "priority": 80,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_diversity_mmr",
+          "owner": "rec_merchandising",
+          "start": 4775,
+          "end": 6200,
+          "buckets": 1425,
+          "priority": 70,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_recall_v4_clean",
+          "owner": "rec_retrieval",
+          "start": 6200,
+          "end": 7910,
+          "buckets": 1710,
+          "priority": 85,
+          "frozen": false,
+          "status": "active"
+        }
+      ],
+      "reserve_ranges": [
+        {
+          "start": 500,
+          "end": 2050,
+          "width": 1550
+        },
+        {
+          "start": 7910,
+          "end": 10000,
+          "width": 2090
+        }
+      ]
+    },
+    "commit": {
+      "cache_invalidated": false,
+      "config_hash": "544db8add74620cba166a9cc",
+      "domain_id": "home_feed_ranker",
+      "new_version": 2,
+      "previous_version": 1,
+      "snapshot": {
+        "config_hash": "544db8add74620cba166a9cc",
+        "created_at": 1733291100,
+        "domain_id": "home_feed_ranker",
+        "plan": {
+          "active_buckets": 5860,
+          "allocations": [
+            {
+              "buckets": 160,
+              "end": 2210,
+              "experiment_id": "exp_recall_v3",
+              "frozen": false,
+              "owner": "rec_retrieval",
+              "priority": 85,
+              "start": 2050,
+              "status": "draining"
+            },
+            {
+              "buckets": 2565,
+              "end": 4775,
+              "experiment_id": "exp_rerank_din_v2",
+              "frozen": false,
+              "owner": "rec_ranking",
+              "priority": 80,
+              "start": 2210,
+              "status": "active"
+            },
+            {
+              "buckets": 1425,
+              "end": 6200,
+              "experiment_id": "exp_diversity_mmr",
+              "frozen": false,
+              "owner": "rec_merchandising",
+              "priority": 70,
+              "start": 4775,
+              "status": "active"
+            },
+            {
+              "buckets": 1710,
+              "end": 7910,
+              "experiment_id": "exp_recall_v4_clean",
+              "frozen": false,
+              "owner": "rec_retrieval",
+              "priority": 85,
+              "start": 6200,
+              "status": "active"
+            }
+          ],
+          "conserved": true,
+          "domain_id": "home_feed_ranker",
+          "holdout_range": {
+            "end": 500,
+            "start": 0,
+            "width": 500
+          },
+          "reserve_buckets": 3640,
+          "reserve_ranges": [
+            {
+              "end": 2050,
+              "start": 500,
+              "width": 1550
+            },
+            {
+              "end": 10000,
+              "start": 7910,
+              "width": 2090
+            }
+          ],
+          "total_buckets": 10000
+        },
+        "reason": "traffic_handover:reserve_pool_new_buckets:exp_recall_v3->exp_recall_v4_clean",
+        "version": 2
+      }
+    },
+    "snapshot_version": 2,
+    "warnings": []
+  },
+  "final_allocation": {
+    "domain_id": "home_feed_ranker",
+    "version": 2,
+    "config_hash": "544db8add74620cba166a9cc",
+    "reason": "traffic_handover:reserve_pool_new_buckets:exp_recall_v3->exp_recall_v4_clean",
+    "created_at": 1733291100,
+    "plan": {
+      "domain_id": "home_feed_ranker",
+      "total_buckets": 10000,
+      "holdout_range": {
+        "start": 0,
+        "end": 500,
+        "width": 500
+      },
+      "active_buckets": 5860,
+      "reserve_buckets": 3640,
+      "conserved": true,
+      "allocations": [
+        {
+          "experiment_id": "exp_recall_v3",
+          "owner": "rec_retrieval",
+          "start": 2050,
+          "end": 2210,
+          "buckets": 160,
+          "priority": 85,
+          "frozen": false,
+          "status": "draining"
+        },
+        {
+          "experiment_id": "exp_rerank_din_v2",
+          "owner": "rec_ranking",
+          "start": 2210,
+          "end": 4775,
+          "buckets": 2565,
+          "priority": 80,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_diversity_mmr",
+          "owner": "rec_merchandising",
+          "start": 4775,
+          "end": 6200,
+          "buckets": 1425,
+          "priority": 70,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_recall_v4_clean",
+          "owner": "rec_retrieval",
+          "start": 6200,
+          "end": 7910,
+          "buckets": 1710,
+          "priority": 85,
+          "frozen": false,
+          "status": "active"
+        }
+      ],
+      "reserve_ranges": [
+        {
+          "start": 500,
+          "end": 2050,
+          "width": 1550
+        },
+        {
+          "start": 7910,
+          "end": 10000,
+          "width": 2090
+        }
+      ]
+    }
+  },
+  "audit_report": {
+    "domain_id": "home_feed_ranker",
+    "latest_version": 2,
+    "conservation": {
+      "domain_id": "home_feed_ranker",
+      "snapshot_version": 2,
+      "total_buckets": 10000,
+      "holdout_buckets": 500,
+      "active_buckets": 5860,
+      "reserve_buckets": 3640,
+      "sum_matches": true,
+      "disjoint_slices": true,
+      "passed": true,
+      "anomalies": []
+    },
+    "holdout_integrity": {
+      "domain_id": "home_feed_ranker",
+      "holdout_immutable_across_history": true,
+      "tripped_experiments_reclaimed": true,
+      "unreclaimed_experiments": [],
+      "history_versions_checked": 2,
+      "passed": true
+    },
+    "ledger_chain_valid": true,
+    "ledger_entries_count": 3,
+    "stop_loss_orders_count": 1,
+    "overall_passed": true
+  },
+  "delivery_invariants": {
+    "final_snapshot_version": 2,
+    "handover_snapshot_version": 2,
+    "retry_snapshot_version": 2,
+    "retry_was_replay": true,
+    "late_stop_loss_did_not_reclaim": true,
+    "allocation_unchanged_after_late_and_retry": true,
+    "holdout_unchanged": true,
+    "conserved": true,
+    "audit_overall_passed": true
+  }
+}

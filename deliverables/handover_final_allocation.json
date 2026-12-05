@@ -1,0 +1,327 @@
+{
+  "delivery": "traffic_handover_retiring_to_takeover",
+  "domain_id": "home_feed_ranker",
+  "handover_order_id": "HO-20261205-home-recall-v3-to-v4clean-0001",
+  "entry": "POST /api/handover/execute | python -m mutex_holdout_guard.cli handover-demo | TrafficHandoverService.execute_handover",
+  "adjudication": {
+    "status": "committed",
+    "strategy": "reserve_pool_new_buckets",
+    "requested_strategy": "auto",
+    "snapshot_version": 2,
+    "transferred_buckets": 1710,
+    "quarantined_unsettled_buckets": 160,
+    "basis_codes": [
+      "HOLDOUT_EXCLUDED_FROM_HANDOVER",
+      "RETIRING_SLOT_LOCATED",
+      "IN_FLIGHT_SETTLEMENT_GATE",
+      "CARRYOVER_CONTAMINATION_BLOCKS_REUSE",
+      "RESERVE_CAPACITY_LEDGER",
+      "STRATEGY_SELECTED_RESERVE",
+      "PATH_NOT_SELECTED_REUSE"
+    ],
+    "basis": [
+      {
+        "code": "HOLDOUT_EXCLUDED_FROM_HANDOVER",
+        "message": "长期反转对照留白区间 [0, 500) 共 500 桶为不可变留白，不参与任何交接重排，新分流中原样保留。",
+        "details": {
+          "holdout_range": {
+            "start": 0,
+            "end": 500,
+            "width": 500
+          },
+          "holdout_buckets": 500
+        }
+      },
+      {
+        "code": "RETIRING_SLOT_LOCATED",
+        "message": "定位退场实验 exp_recall_v3 的现行槽位 [500, 2210)，共 1710 桶（owner=rec_retrieval, priority=85）。",
+        "details": {
+          "retiring_range": {
+            "start": 500,
+            "end": 2210,
+            "width": 1710
+          },
+          "owner": "rec_retrieval",
+          "priority": 85
+        }
+      },
+      {
+        "code": "IN_FLIGHT_SETTLEMENT_GATE",
+        "message": "退场实验尚有 160 个桶存在未结清在途曝光（区间 [{'start': 2050, 'end': 2210, 'width': 160}]）。按硬约束这些桶不得进入接管实验，本次保留在退场实验的 draining 隔离切片中继续结清，其余 1550 个已结清桶方可交接。",
+        "details": {
+          "unsettled_ranges": [
+            {
+              "start": 2050,
+              "end": 2210,
+              "width": 160
+            }
+          ],
+          "quarantined_buckets": 160,
+          "settled_buckets": 1550
+        }
+      },
+      {
+        "code": "CARRYOVER_CONTAMINATION_BLOCKS_REUSE",
+        "message": "交接条件要求接管人群保持干净（cohort_clean_required=true 且旧策略结转冷却未完成）。直接沿用退场桶会让仍看过旧策略的用户进入接管实验结论，存在人群污染，因此沿用退场桶路径在政策上被否决，应改从备用池分配干净桶。",
+        "details": {
+          "cohort_clean_required": true,
+          "allow_carryover": true,
+          "carryover_cleared": false,
+          "reuse_blocked_by_contamination": true
+        }
+      },
+      {
+        "code": "RESERVE_CAPACITY_LEDGER",
+        "message": "备用池现有 3800 桶；其它待上实验容量需求合计 1500 桶（[{'experiment_id': 'exp_uv_router_next', 'required_buckets': 900}, {'experiment_id': 'exp_ads_blend_v1', 'required_buckets': 600}]），保护后可用于本次交接 2300 桶；接管目标 1710 桶，备用池路径容量充足。",
+        "details": {
+          "reserve_buckets_before": 3800,
+          "protect_pending_capacity": true,
+          "protected_pending_buckets": 1500,
+          "pending_demands": [
+            {
+              "experiment_id": "exp_uv_router_next",
+              "required_buckets": 900
+            },
+            {
+              "experiment_id": "exp_ads_blend_v1",
+              "required_buckets": 600
+            }
+          ],
+          "available_for_handover": 2300,
+          "target_buckets": 1710,
+          "carved_ranges": [
+            {
+              "start": 6200,
+              "end": 7910,
+              "width": 1710
+            }
+          ],
+          "capacity_sufficient": true
+        }
+      },
+      {
+        "code": "STRATEGY_SELECTED_RESERVE",
+        "message": "裁决采用「备用池另找桶」路径：从干净备用池为接管实验 exp_recall_v4_clean 切出 1710 个桶 [{'start': 6200, 'end': 7910, 'width': 1710}]，接管人群未接触过旧策略；退场已结清的 1550 桶归还备用池，未结清 160 桶保留 draining 隔离；待上实验的 1500 桶容量 reservation 已在裁决前扣除保护。",
+        "details": {
+          "transferred_buckets": 1710,
+          "takeover_ranges": [
+            {
+              "start": 6200,
+              "end": 7910,
+              "width": 1710
+            }
+          ],
+          "reserve_after": 3640
+        }
+      },
+      {
+        "code": "PATH_NOT_SELECTED_REUSE",
+        "message": "沿用退场桶路径未选中：交接条件要求干净人群且旧策略结转未冷却，原位继承会把看过旧策略的人群带入新结论（污染闸门拦截）。",
+        "details": {
+          "reuse_blockers": [
+            "CLEAN_COHORT_REQUIRED_NOT_CLEARED"
+          ]
+        }
+      }
+    ],
+    "capacity": {
+      "reserve_buckets_before": 3800,
+      "reserve_segments_before": [
+        {
+          "start": 6200,
+          "end": 10000,
+          "width": 3800
+        }
+      ],
+      "protect_pending_capacity": true,
+      "protected_pending_buckets": 1500,
+      "pending_demands": [
+        {
+          "experiment_id": "exp_uv_router_next",
+          "required_buckets": 900
+        },
+        {
+          "experiment_id": "exp_ads_blend_v1",
+          "required_buckets": 600
+        }
+      ],
+      "available_for_handover": 2300,
+      "target_buckets": 1710,
+      "carved_ranges": [
+        {
+          "start": 6200,
+          "end": 7910,
+          "width": 1710
+        }
+      ],
+      "capacity_sufficient": true,
+      "reserve_buckets_after": 3640
+    },
+    "contamination": {
+      "cohort_clean_required": true,
+      "allow_carryover": true,
+      "carryover_cleared": false,
+      "reuse_blocked_by_contamination": true
+    },
+    "candidates": [
+      {
+        "strategy": "reuse_retiring_buckets",
+        "feasible": false,
+        "physically_feasible": true,
+        "policy_allowed": false,
+        "selected": false,
+        "blockers": [
+          "CLEAN_COHORT_REQUIRED_NOT_CLEARED"
+        ],
+        "metrics": {
+          "retiring_buckets": 1710,
+          "settled_transferable_buckets": 1550,
+          "quarantined_unsettled_buckets": 160,
+          "settled_ranges": [
+            {
+              "start": 500,
+              "end": 2050,
+              "width": 1550
+            }
+          ]
+        }
+      },
+      {
+        "strategy": "reserve_pool_new_buckets",
+        "feasible": true,
+        "physically_feasible": true,
+        "policy_allowed": true,
+        "selected": true,
+        "blockers": [],
+        "metrics": {
+          "reserve_buckets_before": 3800,
+          "protected_pending_buckets": 1500,
+          "available_for_handover": 2300,
+          "target_buckets": 1710,
+          "carved_ranges": [
+            {
+              "start": 6200,
+              "end": 7910,
+              "width": 1710
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "late_stop_loss": {
+    "domain_id": "home_feed_ranker",
+    "experiment_id": "exp_recall_v3",
+    "accepted": true,
+    "superseded_by_handover": true,
+    "applied_reclaim": false,
+    "handover_order_id": "HO-20261205-home-recall-v3-to-v4clean-0001",
+    "takeover_experiment_id": "exp_recall_v4_clean",
+    "effective_snapshot_version": 2,
+    "stop_loss_order": {
+      "order_id": "slo_late_666ba7cbc3",
+      "domain_id": "home_feed_ranker",
+      "experiment_id": "exp_recall_v3",
+      "metric_name": "gmv_per_impression",
+      "severity": "breach",
+      "relative_drop": 0.0521,
+      "z_score": -3.12,
+      "reclaimed_buckets": 0,
+      "snapshot_version": 2,
+      "status": "superseded_by_handover",
+      "created_at": 1733291600
+    },
+    "reasons": [
+      "晚到止损记录 slo_late_666ba7cbc3 针对退场实验 exp_recall_v3（指标 gmv_per_impression），但其交接单 HO-20261205-home-recall-v3-to-v4clean-0001 已在快照 v2 生效，接管实验为 exp_recall_v4_clean（裁决路径 reserve_pool_new_buckets）。",
+      "依据交接不可覆盖规则：该晚到止损仅落账留痕（status=superseded_by_handover），不回收任何桶、不提交新快照，已生效的接管分流保持不变。"
+    ]
+  },
+  "retry": {
+    "status": "idempotent_replay",
+    "replayed": true,
+    "snapshot_version": 2
+  },
+  "final_snapshot": {
+    "version": 2,
+    "reason": "traffic_handover:reserve_pool_new_buckets:exp_recall_v3->exp_recall_v4_clean",
+    "created_at": 1733291100,
+    "allocation": {
+      "domain_id": "home_feed_ranker",
+      "total_buckets": 10000,
+      "holdout_range": {
+        "start": 0,
+        "end": 500,
+        "width": 500
+      },
+      "active_buckets": 5860,
+      "reserve_buckets": 3640,
+      "conserved": true,
+      "allocations": [
+        {
+          "experiment_id": "exp_recall_v3",
+          "owner": "rec_retrieval",
+          "start": 2050,
+          "end": 2210,
+          "buckets": 160,
+          "priority": 85,
+          "frozen": false,
+          "status": "draining"
+        },
+        {
+          "experiment_id": "exp_rerank_din_v2",
+          "owner": "rec_ranking",
+          "start": 2210,
+          "end": 4775,
+          "buckets": 2565,
+          "priority": 80,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_diversity_mmr",
+          "owner": "rec_merchandising",
+          "start": 4775,
+          "end": 6200,
+          "buckets": 1425,
+          "priority": 70,
+          "frozen": false,
+          "status": "active"
+        },
+        {
+          "experiment_id": "exp_recall_v4_clean",
+          "owner": "rec_retrieval",
+          "start": 6200,
+          "end": 7910,
+          "buckets": 1710,
+          "priority": 85,
+          "frozen": false,
+          "status": "active"
+        }
+      ],
+      "reserve_ranges": [
+        {
+          "start": 500,
+          "end": 2050,
+          "width": 1550
+        },
+        {
+          "start": 7910,
+          "end": 10000,
+          "width": 2090
+        }
+      ]
+    }
+  },
+  "delivery_invariants": {
+    "final_snapshot_version": 2,
+    "handover_snapshot_version": 2,
+    "retry_snapshot_version": 2,
+    "retry_was_replay": true,
+    "late_stop_loss_did_not_reclaim": true,
+    "allocation_unchanged_after_late_and_retry": true,
+    "holdout_unchanged": true,
+    "conserved": true,
+    "audit_overall_passed": true
+  },
+  "audit_overall_passed": true
+}

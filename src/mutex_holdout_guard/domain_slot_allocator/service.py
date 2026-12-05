@@ -55,6 +55,14 @@ class DomainSlotAllocatorService:
         """Expose largest-remainder integer bucket counts for diagnostics."""
         return apportion_largest_remainder(requests, available_buckets)
 
+    def merge_reserve_ranges(self, ranges: Sequence[BucketRange]) -> tuple[BucketRange, ...]:
+        """Public facade for coalescing adjacent/touching half-open reserve slices."""
+        return merge_adjacent_ranges(ranges)
+
+    def verify_conservation(self, plan: DomainAllocationPlan) -> None:
+        """Public facade asserting exact coverage, disjointness, and integer conservation."""
+        verify_plan_conservation(plan)
+
     def reclaim_experiment_slot(
         self,
         plan: DomainAllocationPlan,
